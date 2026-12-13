@@ -2,7 +2,11 @@
 <!-- SPDX-FileCopyrightText: 2026 Alexander Wagner -->
 # Native NOALBS integration plan
 
-Status: **planned, not implemented or end-to-end verified** (D-4).
+Status: **adapter implemented as a patch, not upstream** (D-4). The `SlsSrtla`
+type lives in [`integrations/noalbs`](../integrations/noalbs/README.md) as a
+patch against a pinned NOALBS commit, with unit tests and a live run in CI
+(`noalbs-native`). Open: the upstream PR, LOW transitions, SRTLA and the other
+scenarios in section 3.
 Goal: a first-class stream server type in NOALBS, consuming this server's native
 versioned statistics without pretending to be OpenIRL or SRT Live Server.
 NOALBS remains a separate application; no OBS or chat automation belongs inside
@@ -47,7 +51,7 @@ freshness. Link unique bitrate/share improvements are separate D-12 work.
 ## 2. Implement the native NOALBS stream server
 
 Proposed upstream type name: `SlsSrtla` (confirm naming with upstream).
-Proposed configuration, not usable until a NOALBS build includes the adapter:
+Configuration, usable only with a NOALBS build that includes the patch:
 
 ```json
 {
@@ -61,25 +65,26 @@ Proposed configuration, not usable until a NOALBS build includes the adapter:
 }
 ```
 
-- [ ] Create an independent `src/stream_servers/sls_srtla.rs` in the NOALBS
-  repository, not here; register the module/re-export and the typetag
+- [x] Create an independent `src/stream_servers/sls_srtla.rs` in the NOALBS
+  repository, not here (kept as a patch in `integrations/noalbs` until a fork
+  or upstream PR exists); register the module/re-export and the typetag
   implementations of `SwitchLogic`, `StreamServersCommands` and `Bsl`.
-- [ ] Use typed serde models, optional measured values, checked finite numeric
+- [x] Use typed serde models, optional measured values, checked finite numeric
   conversions, a bounded HTTP timeout and the existing shared HTTP-client
   policy. Handle HTTP errors and malformed or unsupported payloads without panic.
-- [ ] Apply existing `Triggers` semantics (offline and RTT-offline before low
+- [x] Apply existing `Triggers` semantics (offline and RTT-offline before low
   and RTT-low); distinguish disconnected, startup/no sample, connected without
   media and valid live rates. Confirm thresholds and zero/unknown behavior
   against upstream switcher conventions. A persistent zero/no media must not
   leave the scene live forever. Do not reimplement global retry, hysteresis,
   dependency or scene selection in the adapter.
-- [ ] Implement bitrate and source-info commands from measured native values;
+- [x] Implement bitrate and source-info commands from measured native values;
   omit unknown values rather than inventing video metadata or RTT.
-- [ ] Never log the full URL, response body containing secrets, or reqwest
+- [x] Never log the full URL, response body containing secrets, or reqwest
   errors with embedded credentials. Redact query/fragment/userinfo. Use
   scoped stats keys, TLS outside trusted local networks and existing secure
   defaults; do not require admin keys or disable authentication.
-- [ ] Add config deserialization and round-trip tests, public usage docs and
+- [x] Add config deserialization and round-trip tests, public usage docs and
   changelog updates where upstream requires them. Test unknown schema,
   malformed JSON, 404/429/5xx, timeout, missing and zero bitrate, exact
   thresholds, null RTT, valid direct and bonded responses, and reconnect.

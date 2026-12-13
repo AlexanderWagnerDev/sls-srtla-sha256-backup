@@ -9,7 +9,8 @@ It is compatible with an SLS deployment: the same ports, the same
 
 **Status: working, pre-release.** Ingest, egress, SRTLA, the media path, the
 database and the API work and are tested against real libsrt sockets. What is
-missing includes native NOALBS support, release validation and measurement on
+missing includes an upstream NOALBS release with the native adapter (it exists
+as a patch in `integrations/noalbs`), release validation and measurement on
 real hardware; see
 [`docs/IMPLEMENTATION-STATUS.md`](docs/IMPLEMENTATION-STATUS.md).
 

@@ -13,6 +13,11 @@
 # ("Last used server set to Some(...)"), which is the adapter's own verdict,
 # not a re-implementation of it.
 #
+# NOALBS_NATIVE_BIN: a NOALBS build with the native `SlsSrtla` adapter
+# (scripts/noalbs-native-build.sh). When set, a third run reads the native
+# stats.v1 format: it must reach `type: Normal`, and after the publisher is
+# stopped it must reach `type: Offline` within NOALBS_OFFLINE_S seconds (20).
+#
 # MUSL_LIB_DIR: when the NOALBS binary is the musl release build, point this at
 # a directory holding ld-musl-x86_64.so.1 and its libraries; the binary is then
 # started through that loader. NOALBS_RUN_S sets the seconds per run (25).
@@ -22,6 +27,8 @@ NOALBS_BIN=${1:?path to the NOALBS binary}
 BIN=${2:-target/release/sls-srtla}
 MUSL_LIB_DIR=${MUSL_LIB_DIR:-}
 NOALBS_RUN_S=${NOALBS_RUN_S:-25}
+NOALBS_NATIVE_BIN=${NOALBS_NATIVE_BIN:-}
+NOALBS_OFFLINE_S=${NOALBS_OFFLINE_S:-20}
 WORK=$(mktemp -d)
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
@@ -37,6 +44,7 @@ PY
 
 cleanup() {
   [ -n "${PUB_PID:-}" ] && kill "$PUB_PID" 2>/dev/null || true
+  [ -n "${NATIVE_PID:-}" ] && kill "$NATIVE_PID" 2>/dev/null || true
   [ -n "${MOCK_PID:-}" ] && kill "$MOCK_PID" 2>/dev/null || true
   [ -n "${PID:-}" ] && kill -TERM "$PID" 2>/dev/null || true
   wait 2>/dev/null || true
@@ -206,6 +214,72 @@ PY
   fi
   echo "ok ($kind): NOALBS parsed the $kind stats from $name"
 done
+
+# The native adapter last: it stops the publisher to see the offline switch.
+if [ -n "$NOALBS_NATIVE_BIN" ]; then
+  kind=native
+  name="sls-srtla (native)"
+  url="http://127.0.0.1:$PORT_API/stats?key=$STATS"
+  mkdir -p "$WORK/$kind"
+  python3 - "$WORK/config.template.json" "$WORK/$kind/config.json" "$kind" "$url" "$PUBLISHER" "$PORT_MOCK" <<'PY'
+import json, sys
+src, dst, kind, url, publisher, mock = sys.argv[1:7]
+cfg = json.load(open(src))
+cfg["switcher"]["streamServers"] = [{
+    "streamServer": {"type": "SlsSrtla", "statsUrl": url},
+    "name": "sls-srtla (native)", "priority": 0,
+    "overrideScenes": None, "dependsOn": None, "enabled": True,
+}]
+cfg["software"]["port"] = int(mock)
+json.dump(cfg, open(dst, "w"), indent=2)
+PY
+
+  echo "== NOALBS with the native SlsSrtla adapter"
+  log="$WORK/$kind/noalbs.log"
+  ( cd "$WORK/$kind" && RUST_LOG=noalbs=debug exec timeout "$((NOALBS_RUN_S + NOALBS_OFFLINE_S))" "$NOALBS_NATIVE_BIN" ) \
+    > "$log" 2>&1 &
+  NATIVE_PID=$!
+  native_ok=0
+  for _ in $(seq 1 "$NOALBS_RUN_S"); do
+    grep -q 'type: Normal' "$log" 2>/dev/null && { native_ok=1; break; }
+    sleep 1
+  done
+  if [ "$native_ok" -ne 1 ]; then
+    echo "FAIL (native): NOALBS never read the native stats as normal"
+    tail -30 "$log" || true
+    fail=1
+  elif ! grep -q "Last used server set to Some(\"$name\")" "$log"; then
+    echo "FAIL (native): NOALBS did not use $name"
+    fail=1
+  else
+    echo "ok (native): NOALBS read stats.v1 as normal"
+    # A key in a log line would leak the stats key.
+    if grep -q "$STATS" "$log"; then
+      echo "FAIL (native): the stats key appears in the NOALBS log"
+      fail=1
+    fi
+    echo "== stop the publisher"
+    kill "$PUB_PID" 2>/dev/null || true
+    wait "$PUB_PID" 2>/dev/null || true
+    PUB_PID=
+    mark=$(wc -l < "$log")
+    offline=0
+    for _ in $(seq 1 "$NOALBS_OFFLINE_S"); do
+      tail -n +"$((mark + 1))" "$log" | grep -q 'type: Offline' && { offline=1; break; }
+      sleep 1
+    done
+    if [ "$offline" -ne 1 ]; then
+      echo "FAIL (native): no offline decision within ${NOALBS_OFFLINE_S}s after the publisher left"
+      tail -30 "$log" || true
+      fail=1
+    else
+      echo "ok (native): offline after the publisher left"
+    fi
+  fi
+  kill "$NATIVE_PID" 2>/dev/null || true
+  wait "$NATIVE_PID" 2>/dev/null || true
+  NATIVE_PID=
+fi
 
 if [ "$fail" -ne 0 ]; then
   echo "NOALBS LIVE CHECK FAILED"

@@ -32,6 +32,14 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Alexander Wagner"
 SPDX-License-Identifier = "MIT"
 
+# Native NOALBS adapter: a patch against upstream NOALBS (MIT). The context
+# lines are upstream's, the added code is own.
+[[annotations]]
+path = ["integrations/noalbs/**"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Alexander Wagner", "Brian Spit and NOALBS contributors"]
+SPDX-License-Identifier = "MIT"
+
 [[annotations]]
 path = ["srt-patches/**"]
 precedence = "override"

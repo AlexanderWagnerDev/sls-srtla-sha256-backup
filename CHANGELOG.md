@@ -78,6 +78,10 @@ First working implementation, planned as 0.1.0. Pre-release: see
 - `scripts/conformance-check.sh`: probes a running server and asserts the
   protocol rules.
 - `scripts/verify-all.sh`: every local gate in one command.
+- Native NOALBS adapter `SlsSrtla` as a patch against pinned upstream NOALBS
+  (`integrations/noalbs`): reads `stats.v1`, never logs the stats key;
+  `scripts/noalbs-native-build.sh` builds it, CI job `noalbs-native` runs it
+  against a live server.
 - `scripts/matrix-srtla-send.sh --self-test`: pins the sender command line for
   every `SENDER_KIND`.
 - Plain SRT is tested like SRTLA: `SENDER_KIND=direct|ffmpeg` publish straight

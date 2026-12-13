@@ -302,7 +302,10 @@ both flags are given, `slsstats` wins. The flags need no value, and both work on
 For NOALBS today, use a flag: `SrtLiveServer` needs `&slsstats` plus the
 `publisher` key, `OpenIRL` needs `&openirlstats` and no publisher field.
 These are compatibility formats, not native NOALBS support or proof of
-end-to-end compatibility. See [NOALBS integration plan](NOALBS-INTEGRATION.md).
+end-to-end compatibility. A NOALBS build with the native `SlsSrtla` adapter
+(not in any NOALBS release yet) reads the default `stats.v1` body without a
+flag; see [`integrations/noalbs`](../integrations/noalbs/README.md) and the
+[NOALBS integration plan](NOALBS-INTEGRATION.md).
 Existing NOALBS adapters may log the full stats URL on errors; treat their logs
 as sensitive.
 

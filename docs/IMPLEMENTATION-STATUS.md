@@ -2,8 +2,9 @@
 # Implementation status
 
 What works, what is verified by running, and what is still open. The honest
-short version: the server works and is tested on real sockets; native NOALBS
-support, release validation and dedicated-hardware measurements remain open.
+short version: the server works and is tested on real sockets; the native NOALBS
+adapter exists as a patch but is not upstream yet; release validation and
+dedicated-hardware measurements remain open.
 
 ## Project scope
 
@@ -36,7 +37,7 @@ projects.
 | `POST /api/v1/api-keys` id | fixed | answered `"id": 0`; now the row id, tested against the list and `DELETE` |
 | Webhook events `srtla.link.up` / `srtla.link.down` | not implemented | accepted in a subscription, never emitted |
 | Statistics documentation | done | [`STATISTICS.md`](STATISTICS.md) checked against `stats.rs` and `api.rs`; `docs-check.sh` fails when a documented `stats.v1` field is missing from the struct |
-| Native NOALBS `SlsSrtla` adapter | not implemented | see [NOALBS integration plan](NOALBS-INTEGRATION.md) |
+| Native NOALBS `SlsSrtla` adapter | implemented, not upstream | patch against pinned NOALBS in [`integrations/noalbs`](../integrations/noalbs/README.md); 25 unit tests; CI job `noalbs-native` runs the patched binary against a live server (normal, then offline after the publisher leaves). Not in any NOALBS release; see [NOALBS integration plan](NOALBS-INTEGRATION.md) |
 | `sls.conf` translation | implemented | CLI and parser tests; stream creation remains explicit |
 | SRTLA link metrics | partial | jitter, relative delay, throughput and RTT estimates exist; unique bitrate and share are not populated |
 | Webhooks | done | delivered to a real endpoint with a verifiable signature |
@@ -142,6 +143,15 @@ projects.
   with an obs-websocket mock; both the SLS and the OpenIRL adapter parsed the
   stats (`type: Normal`) from the expected server entry. NOALBS's switcher
   only polls once OBS is connected, which the mock covers.
+- NOALBS native adapter (`scripts/noalbs-native-build.sh` and
+  `scripts/noalbs-live-check.sh` with `NOALBS_NATIVE_BIN`, CI job
+  `noalbs-native`): NOALBS built from the pinned upstream commit plus
+  `integrations/noalbs`, adapter unit tests, then the same live run with the
+  stock SLS and OpenIRL adapters of that build and the `SlsSrtla` adapter on
+  native `stats.v1`: `type: Normal` while plain SRT media flows, no stats key in
+  the log, `type: Offline` within 20 s after the publisher stops. Not covered
+  yet: LOW transitions with controlled bitrate, SRTLA through the adapter,
+  real OBS.
 
 ## Versioning and releases
 

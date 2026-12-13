@@ -14,3 +14,6 @@
 *.pcap  binary
 *.pcapng binary
 *.db    binary
+
+# Patches carry blank context lines as a single space; keep them byte-exact.
+*.patch text eol=lf -whitespace
